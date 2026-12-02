@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RST 机器鱼 · 数字化空间</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest"></script>
+<!-- Vanilla-Tilt.js 3D 视差 -->
+<script src="https://unpkg.com/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js"></script>
+<!-- Three.js（UMD 构建，兼容本地 HTTP 预览） -->
+<script src="https://unpkg.com/three@0.147.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+
+<style>
+  :root {
+    --glow-blue: #38bdf8;
+    --glow-cyan: #22d3ee;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: #05070f;
+    color: #e5e7eb;
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 深色科技背景的网格 + 光晕 */
+  .tech-bg {
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(56,189,248,0.12), transparent 60%),
+      radial-gradient(1000px 500px at 90% 10%, rgba(34,211,238,0.10), transparent 55%),
+      linear-gradient(180deg, #05070f 0%, #070b16 100%);
+  }
+
+  /* 科技感网格线 */
+  .grid-lines {
+    background-image:
+      linear-gradient(rgba(148,163,184,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,0.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+  }
+
+  /* 水波纹 */
+  .ripple-host { position: relative; overflow: hidden; }
+  .ripple {
+    position: absolute;
+    width: 24px; height: 24px;
+    border-radius: 9999px;
+    border: 2px solid rgba(56,189,248,0.55);
+    background: radial-gradient(circle, rgba(56,189,248,0.25) 0%, transparent 70%);
+    transform: translate(-50%, -50%) scale(0);
+    animation: ripple 0.9s ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes ripple {
+    to { transform: translate(-50%, -50%) scale(26); opacity: 0; }
+  }
+
+  /* 科技炫光卡片 */
+  .bento-card {
+    position: relative;
+    border-radius: 1.5rem; /* rounded-3xl */
+    border: 1px solid var(--accent-border, #e2e8f0);
+    overflow: hidden;
+    transition: box-shadow .5s ease, border-color .5s ease;
+  }
+  .bento-card::before {
+    content: "";
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(120% 80% at 15% 0%, var(--accent-glow, rgba(56,189,248,0.16)), transparent 55%),
+      radial-gradient(120% 80% at 100% 100%, var(--accent-glow2, rgba(34,211,238,0.10)), transparent 55%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .bento-card > * { position: relative; z-index: 1; }
+  .bento-card:hover {
+    box-shadow: 0 0 0 1px var(--accent-border, #38bdf8),
+                0 18px 50px -12px var(--accent-shadow, rgba(56,189,248,0.45));
+  }
+
+  /* 深色代码块 */
+  .code-block {
+    background: rgba(24,24,27,0.92); /* zinc-900/90 */
+    border: 1px solid #27272a;
+    border-radius: 1rem;
+    color: #e4e4e7;
+    font-family: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    overflow-x: auto;
+    white-space: pre;
+    padding: 1rem 1.1rem;
+  }
+  .code-block .cmt { color: #71717a; }
+  .code-block .key { color: #7dd3fc; }
+  .code-block .num { color: #fdba74; }
+
+  /* 纸张 */
+  .paper {
+    background: #ffffff;
+    color: #27272a;
+    border-radius: 6px;
+    box-shadow: 0 12px 40px -12px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.12);
+    padding: 2rem;
+    position: relative;
+  }
+  .paper::after {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.04);
+    pointer-events: none;
+  }
+  .tape {
+    position: absolute;
+    top: -12px; left: 50%;
+    transform: translateX(-50%) rotate(-2deg);
+    width: 96px; height: 24px;
+    background: rgba(180,200,220,0.55);
+    border-radius: 3px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+
+  /* 3D 球体容器 */
+  #globe { touch-action: pan-y; }
+
+  /* 打印 / 转 PDF */
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #05070f !important; }
+    .tilt { transform: none !important; transform-style: flat !important; }
+    .glare-wrapper, .glare { display: none !important; }
+    .bento-card:hover { box-shadow: none !important; }
+    section { page-break-inside: avoid; }
+  }
+</style>
+</head>
+
+<body class="tech-bg">
+
+<!-- ============ 第一部分：RST 大赛介绍 ============ -->
+<section id="intro" class="relative min-h-screen flex items-center justify-center px-6 py-24 overflow-hidden">
+  <div class="grid-lines absolute inset-0"></div>
+
+  <div class="ripple-host relative max-w-3xl text-center rounded-3xl px-6 py-14 cursor-pointer"
+       id="rippleZone" title="点击看水纹效果">
+    <div class="absolute inset-0 rounded-3xl bg-white/[0.02] border border-white/10"></div>
+
+    <div class="relative z-10">
+      <div class="flex items-center justify-center gap-3 mb-6">
+        <i data-lucide="bot" class="w-8 h-8 text-cyan-300"></i>
+        <i data-lucide="waves" class="w-8 h-8 text-sky-300"></i>
+        <i data-lucide="trophy" class="w-8 h-8 text-amber-300"></i>
+      </div>
+
+      <h1 class="text-4xl md:text-6xl font-black tracking-tight text-white mb-4">
+        先进机器人及仿真技术大赛
+      </h1>
+      <p class="text-cyan-300/90 font-semibold tracking-widest text-sm md:text-base mb-8">RST · ROBOT &amp; SIMULATION TECHNOLOGY</p>
+
+      <p class="text-slate-300 leading-relaxed text-base md:text-lg text-left">
+        先进机器人及仿真技术大赛（简称RST大赛）由中国仿真学会主办，由中国仿真学会机器人系统仿真专委会承办，
+        该项比赛逐渐成为国内展示机器人研发，制作和应用成果的重要舞台，是国内机器人与系统仿真领域极具影响力的国家级学科竞赛。
+      </p>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- ============ 第二部分：五张 Bento 卡片 ============ -->
+<section id="bento" class="relative px-4 md:px-8 py-20 max-w-7xl mx-auto">
+  <div class="text-center mb-12">
+    <h2 class="text-3xl md:text-4xl font-black text-white">机器鱼 · 运动控制解码</h2>
+    <p class="text-slate-400 mt-3">五大核心系统 · 层层拆解</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+    <!-- 卡片 1：运动轨迹（白色） -->
+    <div class="bento-card tilt md:col-span-2 bg-[#fefefe] text-zinc-800 p-7"
+         data-tilt data-tilt-max="6" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.25"
+         style="--accent-border:#cbd5e1; --accent-glow:rgba(148,163,184,0.20); --accent-glow2:rgba(56,189,248,0.12); --accent-shadow:rgba(148,163,184,0.4);">
+      <div class="flex items-center gap-3 mb-5">
+        <span class="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center"><i data-lucide="route" class="w-6 h-6 text-slate-600"></i></span>
+        <div>
+          <h3 class="text-xl font-bold">运动轨迹：路径怎么铺、鱼怎么跟</h3>
+          <p class="text-sm text-slate-500">前瞻距离分段策略</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse">
+          <thead>
+            <tr class="text-left text-slate-500 border-b border-slate-200">
+              <th class="py-2 pr-4 font-semibold">区段</th>
+              <th class="py-2 pr-4 font-semibold">前瞻距离</th>
+              <th class="py-2 font-semibold">作用</th>
+            </tr>
+          </thead>
+          <tbody class="text-zinc-700">
+            <tr class="border-b border-slate-100">
+              <td class="py-2.5 pr-4 font-medium">直线段</td>
+              <td class="py-2.5 pr-4">220mm</td>
+              <td class="py-2.5">看得远，走直线顺滑</td>
+            </tr>
+            <tr class="border-b border-slate-100">
+              <td class="py-2.5 pr-4 font-medium">穿门区 (|x|&lt;200)</td>
+              <td class="py-2.5 pr-4">140 / 50mm</td>
+              <td class="py-2.5">门缝窄，收紧视野防摆头</td>
+            </tr>
+            <tr class="border-b border-slate-100">
+              <td class="py-2.5 pr-4 font-medium">绕柱区 (距柱心 &lt;215)</td>
+              <td class="py-2.5 pr-4">130mm</td>
+              <td class="py-2.5">看得近才贴得住圆弧；太远会跨段切内圈</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-4 font-medium">障2出弯点 (-50&lt;x&lt;150)</td>
+              <td class="py-2.5 pr-4">45mm</td>
+              <td class="py-2.5">极短前瞻强制贴弧，不许提前看柱3</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 卡片 2：运动角度（粉色） -->
+    <div class="bento-card tilt bg-[#fff1f3] text-zinc-800 p-7"
+         data-tilt data-tilt-max="6" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.25"
+         style="--accent-border:#fbcfe8; --accent-glow:rgba(244,114,182,0.20); --accent-glow2:rgba(251,207,232,0.25); --accent-shadow:rgba(244,114,182,0.4);">
+      <div class="flex items-center gap-3 mb-5">
+        <span class="w-11 h-11 rounded-2xl bg-pink-100 flex items-center justify-center"><i data-lucide="compass" class="w-6 h-6 text-pink-500"></i></span>
+        <div>
+          <h3 class="text-xl font-bold">运动角度：尾鳍一根杆管两件事</h3>
+          <p class="text-sm text-slate-500">转向优先分配</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-zinc-600 mb-4">鱼只有一个尾舵执行器（±80° 机械限位），V22 让它同时承担<strong>转向</strong>和<strong>推进</strong>，核心是"转向优先分配"：</p>
+
+      <pre class="code-block"><code><span class="cmt"># 转向指令 = 曲率前馈 + 航向PID, 限幅 ±60°</span>
+turn_cmd = constrain(turn_ff + pid_out, ±60°)
+
+<span class="cmt"># 转向优先占用额度, 剩下的才给摆尾 —— |tail| 恒 ≤ 80°</span>
+amp_avail = <span class="num">80</span> - |turn_cmd|
+amp_eff   = min(<span class="num">23°</span> , amp_avail)
+tail_angle = turn_cmd + amp_eff ✕ sin(swim_phase)</code></pre>
+    </div>
+
+    <!-- 卡片 3：推力（浅黄） -->
+    <div class="bento-card tilt bg-[#fffbe8] text-zinc-800 p-7"
+         data-tilt data-tilt-max="6" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.25"
+         style="--accent-border:#fde68a; --accent-glow:rgba(250,204,21,0.18); --accent-glow2:rgba(253,230,138,0.25); --accent-shadow:rgba(234,179,8,0.4);">
+      <div class="flex items-center gap-3 mb-5">
+        <span class="w-11 h-11 rounded-2xl bg-yellow-100 flex items-center justify-center"><i data-lucide="wind" class="w-6 h-6 text-yellow-600"></i></span>
+        <div>
+          <h3 class="text-xl font-bold">推力：胸鳍一对翅膀的分工</h3>
+          <p class="text-sm text-slate-500">前进 + 滚转平衡</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-zinc-600 mb-4">胸鳍是第二动力源，同时负责前进、滚转平衡，由三个环节串联决定最终输出：</p>
+
+      <pre class="code-block"><code><span class="cmt"># ① 基础推力 + 滚转差动</span>
+roll_correct = constrain(<span class="num">6.0</span> × roll_rad, ±<span class="num">12</span>N)
+wing_left    = <span class="num">40</span> - roll_correct      <span class="cmt"># 左鳍</span>
+wing_right   = <span class="num">40</span> + roll_correct      <span class="cmt"># 右鳍</span>
+
+<span class="cmt"># ② 弯道自适应减速：航向误差越大越收油，最低 0.85</span>
+speed_factor = <span class="num">1</span> - <span class="num">0.15</span> × min(<span class="num">1</span>, |航向误差| / <span class="num">25°</span> )
+
+<span class="cmt"># ③ 限幅 ±50N（仿真硬上限）</span></code></pre>
+    </div>
+
+    <!-- 卡片 4：防上浮（浅绿） -->
+    <div class="bento-card tilt bg-[#eefaf2] text-zinc-800 p-7"
+         data-tilt data-tilt-max="6" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.25"
+         style="--accent-border:#bbf7d0; --accent-glow:rgba(34,197,94,0.16); --accent-glow2:rgba(187,247,208,0.25); --accent-shadow:rgba(22,163,74,0.4);">
+      <div class="flex items-center gap-3 mb-5">
+        <span class="w-11 h-11 rounded-2xl bg-green-100 flex items-center justify-center"><i data-lucide="droplet" class="w-6 h-6 text-green-600"></i></span>
+        <div>
+          <h3 class="text-xl font-bold">防上浮：深度控制的三层设计</h3>
+          <p class="text-sm text-slate-500">温和纠偏，不震荡</p>
+        </div>
+      </div>
+
+      <pre class="code-block"><code>z_error     = DEPTH_TARGET(<span class="num">340</span>) - 当前z
+wing_angle = -<span class="num">90</span> + <span class="num">0.05</span> × z_error       <span class="cmt"># 偏高→更负→下潜；偏低→回到-90→微上浮</span>
+wing_angle = clamp(wing_angle, -<span class="num">110</span>, -<span class="num">75</span>)  <span class="cmt"># 下潜/上浮各留 ±20° 的动态范围</span></code></pre>
+
+      <p class="text-sm text-zinc-600 mt-4 italic border-l-4 border-green-300 pl-3">增益 0.05 很小是故意的：40mm 的深度误差只产生 2° 鳍角偏移，纠偏温和不震荡。</p>
+    </div>
+
+    <!-- 卡片 5：防撞柱（浅蓝） -->
+    <div class="bento-card tilt bg-[#eef6ff] text-zinc-800 p-7"
+         data-tilt data-tilt-max="6" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.25"
+         style="--accent-border:#bae6fd; --accent-glow:rgba(56,189,248,0.18); --accent-glow2:rgba(186,230,253,0.25); --accent-shadow:rgba(14,165,233,0.4);">
+      <div class="flex items-center gap-3 mb-5">
+        <span class="w-11 h-11 rounded-2xl bg-sky-100 flex items-center justify-center"><i data-lucide="shield" class="w-6 h-6 text-sky-600"></i></span>
+        <div>
+          <h3 class="text-xl font-bold">防撞柱：四道防线层层兜底</h3>
+          <p class="text-sm text-slate-500">多层安全冗余</p>
+        </div>
+      </div>
+
+      <div class="space-y-4 text-sm text-zinc-700 leading-relaxed">
+        <div class="flex gap-3">
+          <span class="shrink-0 w-6 h-6 rounded-full bg-sky-200 text-sky-700 font-bold flex items-center justify-center text-xs">1</span>
+          <p><strong>路径层面：天生离柱远。</strong>绕圈半径 195mm 对柱角 141mm，理论余量 54mm；两处入场线折线外鼓，把最危险的地方余量提到 82~89mm。</p>
+        </div>
+        <div class="flex gap-3">
+          <span class="shrink-0 w-6 h-6 rounded-full bg-sky-200 text-sky-700 font-bold flex items-center justify-center text-xs">2</span>
+          <p><strong>前瞻层面：不让目标点跨段。</strong>绕柱区前瞻收到 130mm —— 所有"差点撞柱"的帧 100% 集中在绕圈最后 45°，原因是前瞻 130mm 在圆弧剩余不足时跨到后面的直线段，目标点跑偏，鱼提前朝出圈方向拐、切进圆内侧（最深处距柱心只剩 164mm）。</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ============ 第三部分：会动的鱼 ============ -->
+<section id="fish-section" class="relative px-4 py-20">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-8">
+      <h2 class="text-3xl md:text-4xl font-black text-white">让这条鱼，游起来</h2>
+      <p class="text-slate-400 mt-3">向下滚动到此处，鱼会自转一圈 → 直线游到对岸 → 原地转两圈</p>
+    </div>
+
+    <div class="relative rounded-3xl border border-sky-200/40 overflow-hidden" style="background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 45%, #0ea5e9 100%);">
+      <canvas id="fishCanvas" class="w-full block" style="height: 320px;"></canvas>
+      <div id="fishHint" class="absolute inset-x-0 bottom-4 text-center text-sky-900 text-sm font-medium pointer-events-none drop-shadow">
+        继续下滑触发动画 <i data-lucide="mouse" class="w-4 h-4 inline"></i>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3D 可转球体 ============ -->
+<section id="globe-section" class="relative px-4 py-20">
+  <div class="max-w-5xl mx-auto text-center">
+    <h2 class="text-3xl md:text-4xl font-black text-white">荣誉 · 全息球体</h2>
+    <p class="text-slate-400 mt-3 mb-8">拖动旋转球体，点击球面上的图片可放大查看</p>
+
+    <div class="relative rounded-3xl border border-white/10 overflow-hidden" style="height: 520px;">
+      <div id="globe" class="absolute inset-0"></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ============ 第四部分：散落纸张 + 成长感悟 ============ -->
+<section id="story" class="relative px-4 py-20" style="background:#f4efe4;">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-12">
+      <h2 class="text-3xl md:text-4xl font-black text-zinc-800">从备赛到国赛，一路成长</h2>
+      <p class="text-zinc-500 mt-3">几张散落的纸，记录这段旅程</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8 items-start">
+
+      <!-- 纸 1：证书 -->
+      <div class="paper rotate-[-3deg] hover:rotate-0 transition-transform">
+        <div class="tape"></div>
+        <p class="text-xs text-zinc-400 mb-3 tracking-widest">AWARD · 国赛荣誉</p>
+        <img src="assets/certificate.jpg" alt="国赛证书" class="w-full rounded-md shadow-sm" />
+        <p class="text-xs text-zinc-500 mt-3 text-center">第十九届先进机器人及仿真技术大赛 · 国赛三等奖</p>
+      </div>
+
+      <!-- 纸 2：省赛证书 -->
+      <div class="paper rotate-[2.5deg] hover:rotate-0 transition-transform">
+        <div class="tape"></div>
+        <p class="text-xs text-zinc-400 mb-3 tracking-widest">AWARD · 省赛荣誉</p>
+        <img src="assets/cert_province.jpg" alt="省赛证书" class="w-full rounded-md shadow-sm" />
+        <p class="text-xs text-zinc-500 mt-3 text-center">第十九届先进机器人及仿真技术大赛 · 江西赛区一等奖</p>
+      </div>
+
+      <!-- 纸 3：成长感悟 -->
+      <div class="paper rotate-[1deg] hover:rotate-0 transition-transform md:col-span-1">
+        <div class="tape"></div>
+        <p class="text-xs text-zinc-400 mb-3 tracking-widest">REFLECTION · 成长感悟</p>
+        <div class="space-y-4 text-zinc-700 leading-relaxed text-[15px]">
+          <p>从准备比赛到国赛结束拿到证书之后，这一段时间都是一个成长的过程，我以前从来都没有想过作为一个文科专业的学生，也可以跨专业去打比赛。</p>
+          <p>我要非常感谢我的指导老师，还有培训的老师，是他们让我有机会，能够获得奖项。</p>
+          <p>完成这个比赛我花了挺长时间的，集训时间是在国庆期间，所以我的国庆假期是与这条鱼度过的每天的最重要事情就是打开电脑改代码不断的尝试去改变参数，调整路径去减少鱼穿过柱子的时间和防止鱼飞起来，改了20多版代码文件，最后选择了一个最稳定游得最快的代码文件作为参赛作品，整个备赛过程让我学会了更多跨专业的知识。拓宽自己的视野，也让我对编程有了新的认识。</p>
+          <p class="font-semibold text-zinc-800">希望日后还有机会参加这类的竞赛，我相信只要肯花时间去钻研，去尝试，勇敢迈出门槛，就会有一定的收获，继续加油！</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- 底部 -->
+<footer class="py-10 text-center text-slate-500 text-sm">
+  <p>先进机器人及仿真技术大赛 · RST 机器鱼仿真组</p>
+</footer>
+
+
+<!-- ============ 图片放大弹窗 ============ -->
+<div id="lightbox" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-6">
+  <div class="relative max-w-3xl w-full bg-zinc-900 border border-white/10 rounded-3xl p-6">
+    <button id="lightboxClose" class="absolute top-4 right-4 text-zinc-400 hover:text-white">
+      <i data-lucide="x" class="w-6 h-6"></i>
+    </button>
+    <img id="lightboxImg" src="" alt="" class="w-full rounded-xl max-h-[70vh] object-contain" />
+    <p id="lightboxCaption" class="text-center text-zinc-300 mt-4 text-sm"></p>
+  </div>
+</div>
+
+
+<script>
+  // ===== Lucide 图标 =====
+  lucide.createIcons();
+
+  // ===== 水波纹 =====
+  const rippleZone = document.getElementById('rippleZone');
+  rippleZone.addEventListener('click', (e) => {
+    const rect = rippleZone.getBoundingClientRect();
+    const r = document.createElement('span');
+    r.className = 'ripple';
+    r.style.left = (e.clientX - rect.left) + 'px';
+    r.style.top = (e.clientY - rect.top) + 'px';
+    rippleZone.appendChild(r);
+    setTimeout(() => r.remove(), 900);
+  });
+
+  // ===== Vanilla-Tilt：仅桌面端启用，移动端禁用避免滚动冲突 =====
+  const isTouch = window.matchMedia('(hover: none)').matches;
+  const tiltEls = document.querySelectorAll('.tilt');
+  if (!isTouch && typeof VanillaTilt !== 'undefined') {
+    VanillaTilt.init(tiltEls, {
+      max: 6,
+      speed: 400,
+      glare: true,
+      "max-glare": 0.25,
+      gyroscope: false
+    });
+  }
+
+  // ===== 会动的鱼 =====
+  (function fishAnimation() {
+    const canvas = document.getElementById('fishCanvas');
+    const ctx = canvas.getContext('2d');
+    let fish = null;          // 去黑底后的透明鱼 canvas
+    let fishW = 0, fishH = 0; // 绘制尺寸
+    let started = false;
+    let startTime = 0;
+    const TOTAL = 8.0;        // 总时长（秒）
+    const TURN1 = 2.0;        // 自转一圈
+    const SWIM  = 4.0;        // 直线游动
+    const TURN2 = 2.0;        // 原地转两圈
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight || 320;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // 把图片接近黑色的像素设为透明
+    function removeBlack(img) {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const cx = c.getContext('2d');
+      cx.drawImage(img, 0, 0);
+      const d = cx.getImageData(0, 0, c.width, c.height);
+      const px = d.data;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i] < 40 && px[i+1] < 40 && px[i+2] < 40) px[i+3] = 0;
+      }
+      cx.putImageData(d, 0, 0);
+      return c;
+    }
+
+    function easeInOut(t) {
+      return t < 0.5 ? 2*t*t : -1 + (4 - 2*t)*t;
+    }
+
+    function drawFishAt(x, y, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(-1, 1); // 原图鱼头朝左，翻转后朝右
+      ctx.drawImage(fish, -fishW/2, -fishH/2, fishW, fishH);
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const elapsed = (now - startTime) / 1000;
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight || 320;
+      const cy = ch / 2;
+      const margin = fishW/2 + 30;
+      const startX = margin;
+      const endX = cw - margin;
+
+      ctx.clearRect(0, 0, cw, ch);
+
+      let x, y, angle;
+      if (elapsed <= TURN1) {
+        const p = elapsed / TURN1;
+        angle = p * Math.PI * 2;
+        x = startX; y = cy;
+      } else if (elapsed <= TURN1 + SWIM) {
+        const p = (elapsed - TURN1) / SWIM;
+        x = startX + (endX - startX) * easeInOut(p);
+        y = cy + Math.sin(p * Math.PI * 4) * 10;
+        angle = 0;
+      } else if (elapsed <= TOTAL) {
+        const p = (elapsed - TURN1 - SWIM) / TURN2;
+        angle = p * Math.PI * 4;
+        x = endX; y = cy;
+      } else {
+        // 结束，停在右侧
+        drawFishAt(endX, cy, 0);
+        return;
+      }
+
+      drawFishAt(x, y, angle);
+      requestAnimationFrame(loop);
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      fish = removeBlack(img);
+      // 目标绘制高度约 120px，等比缩放
+      const targetH = 120;
+      const scale = targetH / img.height;
+      fishW = img.width * scale;
+      fishH = targetH;
+      resize();
+
+      const observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && !started) {
+          started = true;
+          document.getElementById('fishHint').style.opacity = '0';
+          startTime = performance.now();
+          requestAnimationFrame(loop);
+          observer.disconnect();
+        }
+      }, { threshold: 0.4 });
+      observer.observe(canvas);
+    };
+    img.src = 'assets/fish.png';
+
+    window.addEventListener('resize', () => { resize(); if (started && performance.now() - startTime > TOTAL*1000) drawFishAt(canvas.clientWidth - fishW/2 - 30, (canvas.clientHeight||320)/2, 0); });
+  })();
+
+</script>
+
+<!-- ===== 3D 球体（Three.js） ===== -->
+<script>
+  const container = document.getElementById('globe');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(0, 0, 5.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding; // r147 颜色空间
+    container.appendChild(renderer.domElement);
+
+    // 灯光
+    const light = new THREE.AmbientLight(0xffffff, 1.1);
+    scene.add(light);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.6);
+    dir.position.set(5, 5, 5);
+    scene.add(dir);
+    const rim = new THREE.PointLight(0x22d3ee, 2.5, 20);
+    rim.position.set(-4, -2, -3);
+    scene.add(rim);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // 白色半透明主球体
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(2.2, 64, 64),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.15,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.5,
+        transmission: 0.0,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.3,
+        envMapIntensity: 0.4
+      })
+    );
+    group.add(sphere);
+
+    // 科技炫光线框
+    const wire = new THREE.Mesh(
+      new THREE.SphereGeometry(2.24, 32, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.3 })
+    );
+    group.add(wire);
+
+    // 粒子光点环绕
+    const pts = [];
+    for (let i = 0; i < 220; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const r = 2.35;
+      pts.push(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const dots = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.05, transparent: true, opacity: 0.9 }));
+    group.add(dots);
+
+    // 发光赤道环
+    const ringGeo = new THREE.TorusGeometry(2.55, 0.015, 16, 120);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+    const ring1 = new THREE.Mesh(ringGeo, ringMat);
+    ring1.rotation.x = Math.PI / 2;
+    group.add(ring1);
+    const ring2 = new THREE.Mesh(ringGeo, ringMat);
+    ring2.rotation.z = Math.PI / 3;
+    ring2.rotation.x = Math.PI / 2.2;
+    group.add(ring2);
+
+    // 球面图片标记：8 张备赛过程图（含省赛证书）
+    const markers = [];
+    const loader = new THREE.TextureLoader();
+    const markerRadius = 2.3; // 标记所在球面半径
+
+    // 每条记录：图片路径 + 文字说明 + 球面经纬度
+    const gallery = [
+      { img: 'assets/g1.png', text: '刚开始鱼就是这样撞柱，我总嘲笑它没眼睛', lat: 18,  lon: 0 },
+      { img: 'assets/g2.png', text: '改了25版代码文件，其实还有些没保存',       lat: 18,  lon: 45 },
+      { img: 'assets/g3.png', text: '跑到18S，好开心',                         lat: 18,  lon: 90 },
+      { img: 'assets/g4.png', text: '慢慢改17S了',                             lat: -18, lon: 135 },
+      { img: 'assets/g5.png', text: '为了进16S去改路径，运动角度改过了，鱼都飞起来', lat: -18, lon: 180 },
+      { img: 'assets/g6.png', text: '终于进16S了',                             lat: -18, lon: 225 },
+      { img: 'assets/g7.png', text: '9月21号开始配置运行环境',                 lat: 30,  lon: 270 },
+      { img: 'assets/cert_province.jpg', text: '补充证书：江西赛区一等奖',      lat: -30, lon: 315 }
+    ];
+
+    gallery.forEach((item) => {
+      loader.load(item.img, (tex) => {
+        tex.encoding = THREE.sRGBEncoding; // 图片颜色空间
+        // 按图片宽高比设置平面尺寸，避免拉伸
+        const aspect = tex.image.width / tex.image.height;
+        const baseW = 1.3, baseH = 0.9;
+        const pw = aspect >= 1 ? baseW : baseH * aspect;
+        const ph = aspect >= 1 ? baseW / aspect : baseH;
+        const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+        const phi = item.lat * Math.PI / 180;
+        const theta = item.lon * Math.PI / 180;
+        m.position.set(
+          markerRadius * Math.cos(phi) * Math.cos(theta),
+          markerRadius * Math.sin(phi),
+          markerRadius * Math.cos(phi) * Math.sin(theta)
+        );
+        m.lookAt(0, 0, 0);
+        m.userData = { img: item.img, text: item.text };
+        group.add(m);
+        markers.push(m);
+      });
+    });
+
+    // 交互
+    const isDesktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    let controls = null;
+    if (isDesktop) {
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.enableZoom = false;
+      controls.enablePan = false;
+      controls.rotateSpeed = 0.8;
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const lightboxCaption = document.getElementById('lightboxCaption');
+    const lightboxClose = document.getElementById('lightboxClose');
+
+    let downX = 0, downY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+
+    function onClick(e) {
+      const dx = e.clientX - downX, dy = e.clientY - downY;
+      if (dx*dx + dy*dy > 25) return; // 拖拽旋转时不触发点击
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(markers);
+      if (hits.length) {
+        const data = hits[0].object.userData;
+        lightboxImg.src = data.img;
+        lightboxCaption.textContent = data.text;
+        lightbox.classList.remove('hidden');
+        lightbox.classList.add('flex');
+      }
+    }
+    renderer.domElement.addEventListener('click', onClick);
+
+    function closeLb() {
+      lightbox.classList.add('hidden');
+      lightbox.classList.remove('flex');
+    }
+    lightboxClose.addEventListener('click', closeLb);
+    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLb(); });
+
+    function resizeGlobe() {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+    window.addEventListener('resize', resizeGlobe);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      group.rotation.y += 0.0025;
+      if (controls) controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+</script>
+
+</body>
+</html>
